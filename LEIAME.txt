@@ -1,0 +1,85 @@
+LABORATORIO DE MICROCONTROLADORES (ELTD13A) - PROJETO: TECLADO MUSICAL
+=====================================================================
+
+Integrantes:
+  GABRIEL DAVI SILVA RESENDE  - 2024003923
+  MATHEUS HENRIQUE DE SOUZA   - 2024001320
+
+Placa: STM32F103C8 (Blue Pill) - codigo 100% em assembly (main.s).
+Para compilar: abrir main.uvprojx no Keil uVision 5, Build (F7) e Download (F8).
+
+
+1. VISAO GERAL
+--------------
+O buzzer toca ondas quadradas geradas pelo PWM do TIM3 (canal 3, ARR = 99).
+  - A frequencia da nota e definida pelo prescaler (TIM3_PSC), lido de uma tabela
+    por oitava (Tabela_psc_1 a Tabela_psc_4), indexada pelo numero da tecla.
+  - O timbre (duty cycle) e o valor do TIM3_CCR3: como ARR = 99, CCR3 ja e a
+    porcentagem do duty.
+  - O potenciometro (ADC1, canal 9 / PB1) e usado para o bend das notas e para a
+    velocidade das musicas.
+
+LCD 16x2:
+  linha 1: menu atual       -> "1/3 Duty" | "2/3 Oitava" | "3/3 Mus:Cruzeiro"
+  linha 2: status sempre    -> "D:10% Oit:1 N:C#"  (duty, oitava e ultima nota)
+
+
+2. COMO USAR
+------------
+Teclas de nota (tocam em qualquer menu, segurando a tecla):
+  SW5=C  SW6=D  SW7=E  SW8=F  SW9=G  SW10=A  SW11=B
+  SW13=C#  SW14=D#  SW15=F#  SW16=G#  SW17=A#
+
+Menu:
+  SW4 = proximo menu        SW3 = menu anterior
+  SW1 = aumenta / proximo   SW2 = diminui / anterior (dentro do menu atual)
+
+  Menu "Duty"   : SW1 / SW2 aumentam / diminuem o duty em 5% (0 a 99%)
+  Menu "Oitava" : SW1 / SW2 sobem / descem a oitava (1 a 4)
+  Menu "Mus"    : SW1 / SW2 escolhem a musica; SW12 toca a musica escolhida
+
+Bend: segure uma nota e gire o potenciometro. No minimo a nota sai normal; girando,
+a frequencia sobe continuamente (aprox. 1 tom no maximo).
+
+Musicas (SW12 no menu "Mus"): Cruzeiro, Star Wars, Harry Potter, Chocobo.
+  - Durante a musica o potenciometro controla a velocidade (50% a 199%),
+    mostrada no LCD ("Tocando... 100%").
+  - SW12 de novo interrompe a musica.
+
+
+3. REQUISITOS DO ROTEIRO
+------------------------
+ 1. Assembly ........................ todo o projeto em main.s
+ 2. Oitava .......................... 4 oitavas (menu "Oitava")
+ 3. Timbre (duty) de 5 em 5% ........ menu "Duty"
+ 4. Demais teclas tocam notas ....... SW5-SW11 e SW13-SW17
+ 5. SW12 com funcao extra ........... toca 4 musicas programadas
+ 6. Bend no potenciometro ........... psc_cfg reduz o PSC conforme o ADC
+ 7. LCD mostra oitava e timbre ...... linha 2 sempre visivel
+
+
+4. RECURSOS ADICIONAIS
+----------------------
+  - Menu navegavel no LCD (tabela de ponteiros para titulos e musicas).
+  - 4 oitavas (o roteiro pede 2).
+  - 4 musicas em tabelas (PSC, duracao em ms), tocadas por uma rotina generica.
+  - Velocidade da musica ajustavel em tempo real pelo potenciometro.
+  - Musica pode ser interrompida pelo SW12.
+  - LCD mostra a nota tocada (N:C#) e so atualiza quando a nota muda.
+
+
+5. PRINCIPAIS SUB-ROTINAS (main.s)
+----------------------------------
+  tecla_id        le GPIOB/GPIOA/GPIOC e devolve em R9 o numero da tecla (0 = nenhuma)
+  psc_cfg         busca o PSC da nota na tabela da oitava (R10) e aplica o bend
+  ler_adc         faz uma conversao do ADC1 e devolve o valor em R3
+  toca_nota       liga a saida PWM (TIM3_CCER)
+  desliga_buzzer  desliga a saida PWM
+  desenha_menu    redesenha as duas linhas do LCD
+  ajusta_opcao    trata SW1/SW2 conforme o menu atual (duty, oitava ou musica)
+  toca_music      toca a musica selecionada (R6) usando toca_tabela
+  delay_tempo     espera escalada pela velocidade do potenciometro
+
+Registradores persistentes:
+  R6 = musica selecionada | R10 = tabela da oitava atual | R11 = menu atual
+  R12 = ultima nota mostrada no LCD
